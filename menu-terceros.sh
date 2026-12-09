@@ -4,7 +4,7 @@
 #
 # Proyecto : menu-terceros
 # Fecha    : 09-dic-2026
-# Versión  : 1.0.3 (09-dic-2026) — anonimizada la versión pública
+# Versión  : 1.0.4 (09-dic-2026) — fix: resumen visible (sin clear inicial) + ENTER vacío no da error
 # Repo     : PÚBLICO. Descarga directa sin token:
 #            wget -qO /tmp/menu-terceros.sh https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh
 #
@@ -26,7 +26,7 @@
 #     imitadores).
 #===============================================================================
 
-VERSION="1.0.3"
+VERSION="1.0.4"
 FECHA="09-dic-2026"
 
 # Dominios permitidos para descargas (lista blanca post-CSA-2026-01).
@@ -407,8 +407,13 @@ checklist_postflash() {
 #===============================================================================
 
 menu_principal() {
+    primera=1
     while true; do
-        clear 2>/dev/null || true
+        # No limpiar en la primera pasada: conserva visible el resumen de estado
+        if [ "$primera" -eq 0 ]; then
+            clear 2>/dev/null || true
+        fi
+        primera=0
         echo "==============================================="
         echo "  menu-terceros.sh v$VERSION ($FECHA)"
         echo "  Router: principal (OpenWrt, LAN estándar)"
@@ -424,6 +429,7 @@ menu_principal() {
         printf 'Opción: '
         read -r op
         case "$op" in
+            "") ;;  # ENTER vacío: redibuja el menú sin aviso
             1) menu_adguard ;;
             2) menu_topologifi ;;
             3) menu_csa ;;

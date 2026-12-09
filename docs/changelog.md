@@ -17,6 +17,11 @@
 
 - **Repo público + URL raw directa**: el repo `generalidea2k/menu-terceros` es público; el router descarga con `wget` desde `raw.githubusercontent.com` sin token ni credenciales. Nada sensible en el repo (sin credenciales ni IPs privadas). El gist privado queda archivado como alternativa (`publish-gist.sh`) por si el repo vuelve a privado.
 
+## 1.0.4 — 09-dic-2026
+
+- **Fix**: el resumen de estado al arranque ya no lo borra el `clear` del menú (solo se limpia desde la segunda pasada).
+- **Fix**: pulsar ENTER sin opción ya no muestra "Opción no válida"; simplemente redibuja el menú.
+
 ## 1.0.3 — 09-dic-2026
 
 - **Anonimización de la versión pública**: eliminadas todas las referencias identificables (nombre del propietario, modelo de router, IP LAN, ubicaciones). Los comandos SSH usan el marcador `<ROUTER_LAN_IP>`.
