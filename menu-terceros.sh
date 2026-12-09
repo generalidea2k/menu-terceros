@@ -1,0 +1,465 @@
+#!/bin/sh
+#===============================================================================
+# menu-terceros.sh — Menú de gestión de herramientas de terceros (router GL.iNet)
+#
+# Proyecto : menu-terceros
+# Fecha    : 09-dic-2026
+# Versión  : 1.0.3 (09-dic-2026) — anonimizada la versión pública
+# Repo     : PÚBLICO. Descarga directa sin token:
+#            wget -qO /tmp/menu-terceros.sh https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh
+#
+# Uso      : Ejecutar en el propio router como root por SSH:
+#              ssh root@<ROUTER_LAN_IP>
+#              sh /tmp/menu-terceros.sh
+#
+#            O instalarlo en el router:
+#              scp menu-terceros.sh root@<ROUTER_LAN_IP>:/usr/sbin/
+#              ssh root@<ROUTER_LAN_IP> "chmod +x /usr/sbin/menu-terceros.sh"
+#
+# Requisitos: root, conexión a internet en el router, apk (OpenWrt 25+) u
+#             opkg (24.10-). El script autodetecta root y el gestor de paquetes.
+#
+# SEGURIDAD (post-incidente GoodCloud CSA-2026-01):
+#   - Solo se descarga de dominios oficiales verificados (ver ALLOWED_DOMAINS).
+#   - No exponer el router a internet (GoodCloud OFF, sin puertos WAN abiertos).
+#   - Verificar siempre la URL antes de ejecutar (el incidente usó dominios
+#     imitadores).
+#===============================================================================
+
+VERSION="1.0.3"
+FECHA="09-dic-2026"
+
+# Dominios permitidos para descargas (lista blanca post-CSA-2026-01).
+ALLOWED_DOMAINS="app.gl-i.net raw.githubusercontent.com github.com"
+
+# URLs oficiales de las herramientas
+URL_ADGUARD_UPDATER="https://app.gl-i.net/adguard"
+URL_CSA_TRIAGE="https://app.gl-i.net/csa-2026-01-fix"
+URL_TOPOLOGIFI_GET="https://raw.githubusercontent.com/d1-m4ss/topologifi/main/get.sh"
+URL_GLINET_UTILS="https://raw.githubusercontent.com/GLiNet-Community-Scripts/GL-iNet_utils/main/glinet_utils.sh"
+
+#===============================================================================
+# Utilidades
+#===============================================================================
+
+log()  { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
+info() { log "INFO  $*"; }
+ok()   { log "OK    $*"; }
+warn() { log "AVISO $*"; }
+err()  { log "ERROR $*"; }
+
+pausa() {
+    printf '\nPulsa ENTER para continuar...'
+    read -r _
+}
+
+# Verifica que una URL pertenece a un dominio de la lista blanca.
+check_url() {
+    url="$1"
+    host=$(printf '%s' "$url" | sed -e 's#^[a-zA-Z]*://##' -e 's#/.*##' -e 's#^www\.##')
+    for d in $ALLOWED_DOMAINS; do
+        if [ "$host" = "$d" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+descargar() {
+    # descarga url destino — valida dominio antes de descargar
+    url="$1"; dest="$2"
+    if ! check_url "$url"; then
+        err "URL rechazada (dominio no permitido): $url"
+        return 1
+    fi
+    info "Descargando $url ..."
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "$url" -o "$dest"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q "$url" -O "$dest"
+    else
+        err "Ni curl ni wget disponibles en el sistema."
+        return 1
+    fi
+}
+
+#===============================================================================
+# Autodetección de entorno
+#===============================================================================
+
+check_root() {
+    if [ "$(id -u)" != "0" ]; then
+        err "Este script debe ejecutarse como root en el router (por SSH)."
+        exit 1
+    fi
+}
+
+detect_pkg_manager() {
+    if command -v apk >/dev/null 2>&1; then
+        PKG=apk
+    elif command -v opkg >/dev/null 2>&1; then
+        PKG=opkg
+    else
+        PKG=""
+        warn "No se detectó ni apk ni opkg. Algunas funciones no estarán disponibles."
+    fi
+}
+
+estado_paquete() {
+    # estado_paquete nombre-paquete -> imprime instalado/no instalado
+    pkg="$1"
+    if [ -z "$PKG" ]; then
+        echo "desconocido (sin gestor de paquetes)"
+    elif [ "$PKG" = "apk" ]; then
+        if apk info -e "$pkg" >/dev/null 2>&1; then echo "instalado"; else echo "no instalado"; fi
+    else
+        if opkg status "$pkg" 2>/dev/null | grep -q 'Status: install ok installed'; then
+            echo "instalado"
+        else
+            echo "no instalado"
+        fi
+    fi
+}
+
+#===============================================================================
+# 1. AdGuard Home (updater manual, no el paquete de fábrica)
+#===============================================================================
+
+adguard_estado() {
+    if [ -x /usr/bin/AdGuardHome ] || [ -x /opt/AdGuardHome/AdGuardHome ]; then
+        echo "AdGuard Home: instalado"
+    else
+        echo "AdGuard Home: no se detecta binario"
+    fi
+}
+
+adguard_instalar() {
+    info "AdGuard Home — instalación/actualización vía updater oficial (Admon)..."
+    descargar "$URL_ADGUARD_UPDATER" /tmp/update-adguardhome.sh || return 1
+    sh /tmp/update-adguardhome.sh
+    rm -f /tmp/update-adguardhome.sh
+}
+
+adguard_actualizar() {
+    info "AdGuard Home — actualización (updater oficial)..."
+    descargar "$URL_ADGUARD_UPDATER" /tmp/update-adguardhome.sh || return 1
+    sh /tmp/update-adguardhome.sh
+    rm -f /tmp/update-adguardhome.sh
+}
+
+adguard_ejecutar() {
+    info "AdGuard Home — comprobando estado del servicio..."
+    if command -v /etc/init.d/AdGuardHome >/dev/null 2>&1; then
+        /etc/init.d/AdGuardHome status || /etc/init.d/AdGuardHome restart
+    else
+        warn "No se encuentra /etc/init.d/AdGuardHome."
+    fi
+}
+
+adguard_desinstalar() {
+    warn "La desinstalación manual de AdGuard Home depende de la ruta de instalación."
+    warn "Revisa /opt/AdGuardHome o el directorio que indicara el updater y elimínalo manualmente."
+}
+
+menu_adguard() {
+    while true; do
+        clear 2>/dev/null || true
+        echo "==============================================="
+        echo " 1) AdGuard Home (updater) — $(adguard_estado)"
+        echo "==============================================="
+        echo "  1) Instalar / reinstalar"
+        echo "  2) Actualizar"
+        echo "  3) Ejecutar / comprobar estado"
+        echo "  4) Desinstalar (aviso)"
+        echo "  0) Volver al menú principal"
+        echo "==============================================="
+        printf 'Opción: '
+        read -r op
+        case "$op" in
+            1) adguard_instalar; pausa ;;
+            2) adguard_actualizar; pausa ;;
+            3) adguard_ejecutar; pausa ;;
+            4) adguard_desinstalar; pausa ;;
+            0) return ;;
+            *) warn "Opción no válida."; pausa ;;
+        esac
+    done
+}
+
+#===============================================================================
+# 2. Topologifi (mapa de red LuCI) — solo routers con apk (OpenWrt 25+).
+#===============================================================================
+
+topologifi_estado() {
+    echo "luci-app-topologifi: $(estado_paquete luci-app-topologifi)"
+}
+
+topologifi_instalar() {
+    if [ "$PKG" != "apk" ]; then
+        err "Topologifi requiere apk (OpenWrt 25+). Este router usa '$PKG' — no compatible."
+        return 1
+    fi
+    info "Topologifi — descarga de get.sh oficial (d1-m4ss/topologifi v1.1.2)..."
+    descargar "$URL_TOPOLOGIFI_GET" /tmp/topologifi-get.sh || return 1
+    sh /tmp/topologifi-get.sh
+    rm -f /tmp/topologifi-get.sh
+}
+
+topologifi_actualizar() {
+    if [ -z "$PKG" ]; then err "Sin gestor de paquetes."; return 1; fi
+    info "Topologifi — apk update && upgrade luci-app-topologifi..."
+    if [ "$PKG" = "apk" ]; then
+        apk update && apk upgrade luci-app-topologifi
+    else
+        opkg update && opkg upgrade luci-app-topologifi
+    fi
+}
+
+topologifi_desinstalar() {
+    if [ -z "$PKG" ]; then err "Sin gestor de paquetes."; return 1; fi
+    info "Topologifi — desinstalación de luci-app-topologifi..."
+    if [ "$PKG" = "apk" ]; then
+        apk del luci-app-topologifi
+    else
+        opkg remove luci-app-topologifi
+    fi
+}
+
+menu_topologifi() {
+    while true; do
+        clear 2>/dev/null || true
+        echo "==============================================="
+        echo " 2) Topologifi — $(topologifi_estado)"
+        echo "==============================================="
+        echo "  1) Instalar (get.sh)"
+        echo "  2) Actualizar (upgrade)"
+        echo "  3) Desinstalar"
+        echo "  0) Volver al menú principal"
+        echo "==============================================="
+        printf 'Opción: '
+        read -r op
+        case "$op" in
+            1) topologifi_instalar; pausa ;;
+            2) topologifi_actualizar; pausa ;;
+            3) topologifi_desinstalar; pausa ;;
+            0) return ;;
+            *) warn "Opción no válida."; pausa ;;
+        esac
+    done
+}
+
+#===============================================================================
+# 3. Triaje incidente CSA-2026-01 (GoodCloud) — obligatorio diario
+#===============================================================================
+
+csa_estado() {
+    if [ -f /tmp/gl-helper-triage.sh ]; then
+        echo "helper de triaje presente en /tmp"
+    else
+        echo "helper de triaje no descargado aún"
+    fi
+}
+
+csa_ejecutar() {
+    info "CSA-2026-01 — descarga del helper oficial de triaje..."
+    descargar "$URL_CSA_TRIAGE" /tmp/gl-helper-triage.sh || return 1
+    info "Ejecutando triaje diario obligatorio..."
+    sh /tmp/gl-helper-triage.sh
+}
+
+csa_actualizar() {
+    info "CSA-2026-01 — descarga y ejecución con --update..."
+    descargar "$URL_CSA_TRIAGE" /tmp/gl-helper-triage.sh || return 1
+    sh /tmp/gl-helper-triage.sh --update
+}
+
+menu_csa() {
+    while true; do
+        clear 2>/dev/null || true
+        echo "==============================================="
+        echo " 3) Triaje CSA-2026-01 — $(csa_estado)"
+        echo "==============================================="
+        echo "  1) Ejecutar triaje diario"
+        echo "  2) Actualizar helper (--update)"
+        echo "  0) Volver al menú principal"
+        echo "==============================================="
+        printf 'Opción: '
+        read -r op
+        case "$op" in
+            1) csa_ejecutar; pausa ;;
+            2) csa_actualizar; pausa ;;
+            0) return ;;
+            *) warn "Opción no válida."; pausa ;;
+        esac
+    done
+}
+
+#===============================================================================
+# 4. GL-iNet_utils (toolkit comunitario)
+#===============================================================================
+
+glinet_utils_estado() {
+    if [ -x /usr/sbin/glinet_utils ]; then
+        echo "glinet_utils: instalado en /usr/sbin/glinet_utils"
+    else
+        echo "glinet_utils: no instalado"
+    fi
+}
+
+glinet_utils_instalar() {
+    info "GL-iNet_utils — descarga a /usr/sbin/glinet_utils..."
+    descargar "$URL_GLINET_UTILS" /usr/sbin/glinet_utils || return 1
+    chmod +x /usr/sbin/glinet_utils
+    ok "Instalado. Ejecuta 'glinet_utils' para ver el menú del toolkit."
+}
+
+glinet_utils_actualizar() {
+    glinet_utils_instalar
+}
+
+glinet_utils_ejecutar() {
+    if [ -x /usr/sbin/glinet_utils ]; then
+        /usr/sbin/glinet_utils
+    else
+        err "glinet_utils no está instalado. Instálalo primero (opción 1)."
+    fi
+}
+
+glinet_utils_desinstalar() {
+    if [ -f /usr/sbin/glinet_utils ]; then
+        rm -f /usr/sbin/glinet_utils
+        ok "glinet_utils eliminado de /usr/sbin."
+    else
+        warn "No existe /usr/sbin/glinet_utils."
+    fi
+}
+
+menu_glinet_utils() {
+    while true; do
+        clear 2>/dev/null || true
+        echo "==============================================="
+        echo " 4) GL-iNet_utils — $(glinet_utils_estado)"
+        echo "==============================================="
+        echo "  1) Instalar"
+        echo "  2) Actualizar"
+        echo "  3) Ejecutar toolkit"
+        echo "  4) Desinstalar"
+        echo "  0) Volver al menú principal"
+        echo "==============================================="
+        printf 'Opción: '
+        read -r op
+        case "$op" in
+            1) glinet_utils_instalar; pausa ;;
+            2) glinet_utils_actualizar; pausa ;;
+            3) glinet_utils_ejecutar ;;
+            4) glinet_utils_desinstalar; pausa ;;
+            0) return ;;
+            *) warn "Opción no válida."; pausa ;;
+        esac
+    done
+}
+
+#===============================================================================
+# 5. Checklist post-flash de firmware
+#===============================================================================
+
+checklist_postflash() {
+    clear 2>/dev/null || true
+    echo "==============================================="
+    echo " 5) CHECKLIST POST-FLASH (ejecuta 1->4 en secuencia)"
+    echo "==============================================="
+    printf '¿Ejecutar la secuencia completa ahora? (s/N): '
+    read -r resp
+    case "$resp" in
+        s|S|si|SI|sí|Sí|y|Y)
+            info "Paso 1/4: AdGuard Home (updater)..."
+            adguard_actualizar || warn "AdGuard falló; continúo."
+            pausa
+            info "Paso 2/4: Topologifi (instalar/actualizar)..."
+            if [ "$(estado_paquete luci-app-topologifi)" = "instalado" ]; then
+                topologifi_actualizar || warn "Topologifi upgrade falló; continúo."
+            else
+                topologifi_instalar || warn "Topologifi install falló; continúo."
+            fi
+            pausa
+            info "Paso 3/4: Triaje CSA-2026-01..."
+            csa_ejecutar || warn "Triaje CSA falló; continúo."
+            pausa
+            info "Paso 4/4: GL-iNet_utils..."
+            glinet_utils_actualizar || warn "GL-iNet_utils falló; continúo."
+            echo
+            echo "== Verificación manual pendiente =="
+            echo " [ ] AdGuard Home responde en su puerto web"
+            echo " [ ] LuCI muestra luci-app-topologifi"
+            echo " [ ] Triaje CSA-2026-01 sin hallazgos críticos"
+            echo " [ ] glinet_utils ejecuta sin errores"
+            echo " [ ] GoodCloud OFF, sin puertos abiertos WAN"
+            ;;
+        *)
+            info "Checklist cancelado."
+            ;;
+    esac
+    pausa
+}
+
+#===============================================================================
+# Menú principal
+#===============================================================================
+
+menu_principal() {
+    while true; do
+        clear 2>/dev/null || true
+        echo "==============================================="
+        echo "  menu-terceros.sh v$VERSION ($FECHA)"
+        echo "  Router: principal (OpenWrt, LAN estándar)"
+        echo "  Gestor de paquetes: ${PKG:-no detectado}"
+        echo "==============================================="
+        echo "  1) AdGuard Home (updater)"
+        echo "  2) Topologifi (mapa red LuCI)"
+        echo "  3) Triaje incidente CSA-2026-01"
+        echo "  4) GL-iNet_utils (toolkit)"
+        echo "  5) Checklist post-flash (1->4 + verificación)"
+        echo "  0) Salir"
+        echo "==============================================="
+        printf 'Opción: '
+        read -r op
+        case "$op" in
+            1) menu_adguard ;;
+            2) menu_topologifi ;;
+            3) menu_csa ;;
+            4) menu_glinet_utils ;;
+            5) checklist_postflash ;;
+            0) info "Saliendo."; exit 0 ;;
+            *) warn "Opción no válida."; pausa ;;
+        esac
+    done
+}
+
+#===============================================================================
+# Resumen de estado al arranque
+#===============================================================================
+
+resumen_estado() {
+    echo
+    echo "== Estado de las herramientas gestionadas =="
+    echo "  1) AdGuard Home      : $(adguard_estado)"
+    echo "  2) Topologifi        : $(topologifi_estado)"
+    echo "  3) Triaje CSA-2026-01 : $(csa_estado)"
+    echo "  4) GL-iNet_utils     : $(glinet_utils_estado)"
+    echo "============================================"
+    echo
+}
+
+#===============================================================================
+# Main
+#===============================================================================
+
+main() {
+    check_root
+    detect_pkg_manager
+    info "menu-terceros.sh v$VERSION ($FECHA) — gestor de paquetes: ${PKG:-ninguno}"
+    resumen_estado
+    menu_principal
+}
+
+main "$@"

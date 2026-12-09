@@ -1,0 +1,31 @@
+# Changelog — menu-terceros.sh
+
+## 1.0.0 — 09-dic-2026
+
+- Versión inicial del proyecto.
+- Menú interactivo único con 5 secciones:
+  1. AdGuard Home (updater oficial `app.gl-i.net/adguard`)
+  2. Topologifi v1.1.2 (install vía `get.sh`, upgrade vía apk, desinstalación)
+  3. Triaje incidente CSA-2026-01 (helper oficial, ejecución diaria + `--update`)
+  4. GL-iNet_utils (instala/actualiza en `/usr/sbin/glinet_utils`)
+  5. Checklist post-flash (secuencia 1→4 + verificación manual)
+- Autodetección de root y de gestor de paquetes (`apk` / `opkg`).
+- Lista blanca de dominios de descarga (post-CSA-2026-01): `app.gl-i.net`, `raw.githubusercontent.com`, `github.com`; toda URL se valida antes de descargar.
+- Sin credenciales ni datos sensibles en el repo.
+
+## Decisiones — 09-dic-2026
+
+- **Repo público + URL raw directa**: el repo `generalidea2k/menu-terceros` es público; el router descarga con `wget` desde `raw.githubusercontent.com` sin token ni credenciales. Nada sensible en el repo (sin credenciales ni IPs privadas). El gist privado queda archivado como alternativa (`publish-gist.sh`) por si el repo vuelve a privado.
+
+## 1.0.3 — 09-dic-2026
+
+- **Anonimización de la versión pública**: eliminadas todas las referencias identificables (nombre del propietario, modelo de router, IP LAN, ubicaciones). Los comandos SSH usan el marcador `<ROUTER_LAN_IP>`.
+
+## 1.0.2 — 09-dic-2026
+
+- **Nuevo**: al arrancar, el script muestra un resumen del estado de las 4 herramientas gestionadas (AdGuard Home, Topologifi, triaje CSA-2026-01, GL-iNet_utils) antes del menú principal.
+
+## 1.0.1 — 09-dic-2026
+
+- **FIX crítico**: eliminados los finales de línea CRLF (Windows) de todos los archivos; en OpenWrt/ash producían `not found` en las funciones y `syntax error` al ejecutar. Verificación: `grep -rl $'\r' .` debe devolver vacío antes de cada push.
+- README actualizado al flujo de repo público (URL raw directa, sin gist).
