@@ -4,7 +4,7 @@
 #
 # Proyecto : menu-terceros
 # Fecha    : 09-dic-2026
-# Versión  : 1.0.5 (09-dic-2026) — nueva sección 6: verificaciones de seguridad post-CSA-2026-01
+# Versión  : 1.0.6 (09-dic-2026) — checklist post-flash ahora incluye seguridad (paso 5: regla 853 + anti-rebind)
 # Repo     : PÚBLICO. Descarga directa sin token:
 #            wget -qO /tmp/menu-terceros.sh https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh
 #
@@ -26,7 +26,7 @@
 #     imitadores).
 #===============================================================================
 
-VERSION="1.0.5"
+VERSION="1.0.6"
 FECHA="09-dic-2026"
 
 # Dominios permitidos para descargas (lista blanca post-CSA-2026-01).
@@ -366,7 +366,7 @@ menu_glinet_utils() {
 checklist_postflash() {
     clear 2>/dev/null || true
     echo "==============================================="
-    echo " 5) CHECKLIST POST-FLASH (ejecuta 1->4 en secuencia)"
+    echo " 5) CHECKLIST POST-FLASH (ejecuta 1->5 en secuencia)"
     echo "==============================================="
     printf '¿Ejecutar la secuencia completa ahora? (s/N): '
     read -r resp
@@ -385,15 +385,22 @@ checklist_postflash() {
             info "Paso 3/4: Triaje CSA-2026-01..."
             csa_ejecutar || warn "Triaje CSA falló; continúo."
             pausa
-            info "Paso 4/4: GL-iNet_utils..."
+            info "Paso 4/5: GL-iNet_utils..."
             glinet_utils_actualizar || warn "GL-iNet_utils falló; continúo."
+            pausa
+            info "Paso 5/5: Seguridad post-CSA-2026-01 (regla 853 + anti-rebind)..."
+            apply_853 || warn "Regla 853 no aplicada; continúo."
+            apply_rebind || warn "Anti-rebind no aplicado (revisar AdGuardHome.yaml); continúo."
             echo
             echo "== Verificación manual pendiente =="
             echo " [ ] AdGuard Home responde en su puerto web"
             echo " [ ] LuCI muestra luci-app-topologifi"
             echo " [ ] Triaje CSA-2026-01 sin hallazgos críticos"
             echo " [ ] glinet_utils ejecuta sin errores"
-            echo " [ ] GoodCloud OFF, sin puertos abiertos WAN"
+            echo " [ ] Anti-rebind activo: $(check_rebind >/dev/null 2>&1 && echo SÍ || echo NO)"
+            echo " [ ] Regla firewall puerto 853: $(check_853 >/dev/null 2>&1 && echo SÍ || echo NO)"
+            echo " [ ] GoodCloud OFF: $(check_goodcloud >/dev/null 2>&1 && echo SÍ || echo NO)"
+            echo " [ ] Sin puertos abiertos WAN"
             ;;
         *)
             info "Checklist cancelado."

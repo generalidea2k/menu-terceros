@@ -17,6 +17,10 @@
 
 - **Repo público + URL raw directa**: el repo `generalidea2k/menu-terceros` es público; el router descarga con `wget` desde `raw.githubusercontent.com` sin token ni credenciales. Nada sensible en el repo (sin credenciales ni IPs privadas). El gist privado queda archivado como alternativa (`publish-gist.sh`) por si el repo vuelve a privado.
 
+## 1.0.6 — 09-dic-2026
+
+- **Checklist post-flash (opción 5) ampliado a 1→5**: el paso 5 aplica automáticamente la regla firewall puerto 853 (`apply_853`) y el anti-rebind en AdGuard (`apply_rebind`), y la verificación manual muestra el estado real de rebind / 853 / GoodCloud.
+
 ## 1.0.5 — 09-dic-2026
 
 - **Nueva sección 6 del menú — Verificaciones de seguridad (post-CSA-2026-01)**:
