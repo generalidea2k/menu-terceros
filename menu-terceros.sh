@@ -4,7 +4,7 @@
 #
 # Proyecto : menu-terceros
 # Fecha    : 09-dic-2026
-# Versión  : 1.0.6 (09-dic-2026) — checklist post-flash ahora incluye seguridad (paso 5: regla 853 + anti-rebind)
+# Versión  : 1.0.7 (09-dic-2026) — localiza AdGuardHome.yaml via /proc/<pid>/cmdline (-c)
 # Repo     : PÚBLICO. Descarga directa sin token:
 #            wget -qO /tmp/menu-terceros.sh https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh
 #
@@ -26,7 +26,7 @@
 #     imitadores).
 #===============================================================================
 
-VERSION="1.0.6"
+VERSION="1.0.7"
 FECHA="09-dic-2026"
 
 # Dominios permitidos para descargas (lista blanca post-CSA-2026-01).
@@ -456,15 +456,34 @@ menu_principal() {
 
 adguard_yaml() {
     # localiza el AdGuardHome.yaml de la instalación manual
-    for p in /etc/AdGuardHome.yaml /opt/AdGuardHome/AdGuardHome.yaml /usr/AdGuardHome/AdGuardHome.yaml; do
+    # 0) override manual
+    if [ -n "$ADGUARD_YAML" ] && [ -f "$ADGUARD_YAML" ]; then echo "$ADGUARD_YAML"; return 0; fi
+    # 1) argumento -c del proceso AdGuardHome en ejecución
+    pid=$(pgrep -f AdGuardHome | head -n 1)
+    if [ -n "$pid" ]; then
+        cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+        c=$(printf '%s' "$cmd" | sed -n 's/.*-c[[:space:]]\+\([^[:space:]]*\).*/\1/p')
+        if [ -n "$c" ] && [ -f "$c" ]; then echo "$c"; return 0; fi
+        # 2) directorio de trabajo del proceso
+        wd=$(readlink "/proc/$pid/cwd" 2>/dev/null)
+        if [ -n "$wd" ] && [ -f "$wd/AdGuardHome.yaml" ]; then echo "$wd/AdGuardHome.yaml"; return 0; fi
+    fi
+    # 3) rutas típicas
+    for p in /etc/AdGuardHome.yaml /etc/AdGuardHome/AdGuardHome.yaml /opt/AdGuardHome/AdGuardHome.yaml /usr/bin/AdGuardHome/AdGuardHome.yaml /usr/AdGuardHome/AdGuardHome.yaml /root/AdGuardHome.yaml; do
         if [ -f "$p" ]; then echo "$p"; return 0; fi
     done
-    find / -name AdGuardHome.yaml -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null | head -n 1
+    # 4) búsqueda global (último recurso)
+    find / -name 'AdGuardHome.yaml' 2>/dev/null | head -n 1
 }
 
 check_rebind() {
     y=$(adguard_yaml)
-    if [ -z "$y" ]; then warn "No se localiza AdGuardHome.yaml"; return 1; fi
+    if [ -z "$y" ]; then
+        warn "No se localiza AdGuardHome.yaml."
+        warn "Prueba en el router: pgrep -af AdGuardHome   (mira el argumento -c)"
+        warn "o define ADGUARD_YAML=/ruta/AdGuardHome.yaml antes de ejecutar el menú."
+        return 1
+    fi
     if grep -Eq 'rebind_protection:[[:space:]]*true' "$y"; then
         ok "Anti-rebind ACTIVO en $y"
     else
