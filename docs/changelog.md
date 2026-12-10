@@ -17,6 +17,10 @@
 
 - **Repo público + URL raw directa**: el repo `generalidea2k/menu-terceros` es público; el router descarga con `wget` desde `raw.githubusercontent.com` sin token ni credenciales. Nada sensible en el repo (sin credenciales ni IPs privadas). El gist privado queda archivado como alternativa (`publish-gist.sh`) por si el repo vuelve a privado.
 
+## 1.0.8 — 09-dic-2026
+
+- **Fix**: `apply_rebind` ahora inserta `rebind_protection: true` automáticamente bajo la sección `dns:` del YAML (p. ej. `/etc/AdGuardHome/config.yaml` en GL.iNet) cuando la clave no existe; antes solo la modificaba si ya estaba.
+
 ## 1.0.7 — 09-dic-2026
 
 - **Fix**: `adguard_yaml()` ahora localiza `AdGuardHome.yaml` leyendo el argumento `-c` del proceso AdGuardHome (`/proc/<pid>/cmdline`), luego su directorio de trabajo, rutas típicas y `find`. Override manual: `ADGUARD_YAML=/ruta/AdGuardHome.yaml`.

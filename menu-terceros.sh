@@ -4,7 +4,7 @@
 #
 # Proyecto : menu-terceros
 # Fecha    : 09-dic-2026
-# Versión  : 1.0.7 (09-dic-2026) — localiza AdGuardHome.yaml via /proc/<pid>/cmdline (-c)
+# Versión  : 1.0.8 (09-dic-2026) — apply_rebind inserta la clave bajo 'dns:' si falta
 # Repo     : PÚBLICO. Descarga directa sin token:
 #            wget -qO /tmp/menu-terceros.sh https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh
 #
@@ -26,7 +26,7 @@
 #     imitadores).
 #===============================================================================
 
-VERSION="1.0.7"
+VERSION="1.0.8"
 FECHA="09-dic-2026"
 
 # Dominios permitidos para descargas (lista blanca post-CSA-2026-01).
@@ -520,9 +520,15 @@ apply_rebind() {
     if grep -Eq 'rebind_protection:' "$y"; then
         sed -i 's/rebind_protection:[[:space:]]*.*/rebind_protection: true/' "$y"
         ok "rebind_protection: true aplicado en $y"
+    elif grep -Eq '^dns:' "$y"; then
+        # inserta la clave dentro de la sección dns: (primer nivel bajo 'dns:')
+        awk '{ print } /^dns:/ && !i { print "  rebind_protection: true"; i=1 }' "$y" > "$y.tmp" \
+            && mv "$y.tmp" "$y" \
+            && ok "rebind_protection: true insertado bajo 'dns:' en $y" \
+            || { err "No se pudo modificar $y"; return 1; }
     else
-        warn "No existe la clave rebind_protection en $y."
-        warn "Añádela a mano dentro de la sección 'dns:' ->  rebind_protection: true"
+        warn "No existe la clave rebind_protection ni la sección 'dns:' en $y."
+        warn "Añádela a mano: dentro de 'dns:' ->  rebind_protection: true"
         return 1
     fi
     if command -v /etc/init.d/AdGuardHome >/dev/null 2>&1; then
