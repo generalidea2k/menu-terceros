@@ -4,7 +4,7 @@
 #
 # Proyecto : menu-terceros
 # Fecha    : 09-dic-2026
-# Versión  : 1.0.4 (09-dic-2026) — fix: resumen visible (sin clear inicial) + ENTER vacío no da error
+# Versión  : 1.0.5 (09-dic-2026) — nueva sección 6: verificaciones de seguridad post-CSA-2026-01
 # Repo     : PÚBLICO. Descarga directa sin token:
 #            wget -qO /tmp/menu-terceros.sh https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh
 #
@@ -26,7 +26,7 @@
 #     imitadores).
 #===============================================================================
 
-VERSION="1.0.4"
+VERSION="1.0.5"
 FECHA="09-dic-2026"
 
 # Dominios permitidos para descargas (lista blanca post-CSA-2026-01).
@@ -424,6 +424,7 @@ menu_principal() {
         echo "  3) Triaje incidente CSA-2026-01"
         echo "  4) GL-iNet_utils (toolkit)"
         echo "  5) Checklist post-flash (1->4 + verificación)"
+        echo "  6) Verificaciones de seguridad (post-CSA-2026-01)"
         echo "  0) Salir"
         echo "==============================================="
         printf 'Opción: '
@@ -435,7 +436,111 @@ menu_principal() {
             3) menu_csa ;;
             4) menu_glinet_utils ;;
             5) checklist_postflash ;;
+            6) menu_seguridad ;;
             0) info "Saliendo."; exit 0 ;;
+            *) warn "Opción no válida."; pausa ;;
+        esac
+    done
+}
+
+#===============================================================================
+# 6. Verificaciones de seguridad post-CSA-2026-01
+#===============================================================================
+
+adguard_yaml() {
+    # localiza el AdGuardHome.yaml de la instalación manual
+    for p in /etc/AdGuardHome.yaml /opt/AdGuardHome/AdGuardHome.yaml /usr/AdGuardHome/AdGuardHome.yaml; do
+        if [ -f "$p" ]; then echo "$p"; return 0; fi
+    done
+    find / -name AdGuardHome.yaml -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null | head -n 1
+}
+
+check_rebind() {
+    y=$(adguard_yaml)
+    if [ -z "$y" ]; then warn "No se localiza AdGuardHome.yaml"; return 1; fi
+    if grep -Eq 'rebind_protection:[[:space:]]*true' "$y"; then
+        ok "Anti-rebind ACTIVO en $y"
+    else
+        warn "Anti-rebind NO activo en $y"
+        return 1
+    fi
+}
+
+check_853() {
+    if command -v uci >/dev/null 2>&1 && uci show firewall 2>/dev/null | grep -q '853'; then
+        ok "Regla firewall puerto 853 presente"
+    else
+        warn "Sin regla firewall para el puerto 853 saliente"
+        return 1
+    fi
+}
+
+check_goodcloud() {
+    if pgrep -f goodcloud >/dev/null 2>&1; then
+        warn "GoodCloud sigue en ejecución — debe estar OFF"
+        return 1
+    else
+        ok "GoodCloud no está en ejecución"
+    fi
+}
+
+apply_rebind() {
+    y=$(adguard_yaml)
+    if [ -z "$y" ]; then err "No se localiza AdGuardHome.yaml"; return 1; fi
+    if grep -Eq 'rebind_protection:[[:space:]]*true' "$y"; then
+        ok "Anti-rebind ya estaba activo en $y"
+        return 0
+    fi
+    if grep -Eq 'rebind_protection:' "$y"; then
+        sed -i 's/rebind_protection:[[:space:]]*.*/rebind_protection: true/' "$y"
+        ok "rebind_protection: true aplicado en $y"
+    else
+        warn "No existe la clave rebind_protection en $y."
+        warn "Añádela a mano dentro de la sección 'dns:' ->  rebind_protection: true"
+        return 1
+    fi
+    if command -v /etc/init.d/AdGuardHome >/dev/null 2>&1; then
+        /etc/init.d/AdGuardHome restart && ok "AdGuard Home reiniciado."
+    fi
+}
+
+apply_853() {
+    if ! command -v uci >/dev/null 2>&1; then err "uci no disponible."; return 1; fi
+    if uci show firewall 2>/dev/null | grep -q '853'; then
+        ok "La regla del puerto 853 ya existe."
+        return 0
+    fi
+    uci add firewall rule
+    uci set firewall.@rule[-1].name='Allow-DoT-853'
+    uci set firewall.@rule[-1].src='lan'
+    uci set firewall.@rule[-1].dest='wan'
+    uci set firewall.@rule[-1].dest_port='853'
+    uci set firewall.@rule[-1].proto='tcp udp'
+    uci set firewall.@rule[-1].target='ACCEPT'
+    uci commit firewall
+    /etc/init.d/firewall reload 2>/dev/null || fw3 reload 2>/dev/null
+    ok "Regla firewall puerto 853 (TCP/UDP, lan->wan) creada y aplicada."
+}
+
+menu_seguridad() {
+    while true; do
+        clear 2>/dev/null || true
+        echo "==============================================="
+        echo " 6) Verificaciones de seguridad (post-CSA-2026-01)"
+        echo "==============================================="
+        echo "  1) Ver estado (anti-rebind / puerto 853 / GoodCloud)"
+        echo "  2) Activar anti-rebind en AdGuard Home"
+        echo "  3) Crear regla firewall puerto 853 saliente (DoT)"
+        echo "  0) Volver al menú principal"
+        echo "==============================================="
+        printf 'Opción: '
+        read -r op
+        case "$op" in
+            "") ;;
+            1) check_rebind; check_853; check_goodcloud; pausa ;;
+            2) apply_rebind; pausa ;;
+            3) apply_853; pausa ;;
+            0) return ;;
             *) warn "Opción no válida."; pausa ;;
         esac
     done

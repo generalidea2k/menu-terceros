@@ -52,6 +52,7 @@ menu-terceros.sh
 | 3 | Triaje incidente CSA-2026-01 | `admonstrator/glinet-csa-2026-01` | Obligatorio diario post-incidente GoodCloud |
 | 4 | GL-iNet_utils (toolkit) | `GLiNet-Community-Scripts/GL-iNet_utils` | Terminal web (ttyd) solo cuando haga falta |
 | 5 | Checklist post-flash | propio | Ejecuta 1→4 en secuencia + verificación manual |
+| 6 | Verificaciones de seguridad | propio | Anti-rebind en AdGuard, regla firewall puerto 853, check GoodCloud OFF |
 
 Detalle por herramienta y comandos en [docs/terceros-instalados.md](docs/terceros-instalados.md).
 

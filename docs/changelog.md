@@ -17,6 +17,13 @@
 
 - **Repo público + URL raw directa**: el repo `generalidea2k/menu-terceros` es público; el router descarga con `wget` desde `raw.githubusercontent.com` sin token ni credenciales. Nada sensible en el repo (sin credenciales ni IPs privadas). El gist privado queda archivado como alternativa (`publish-gist.sh`) por si el repo vuelve a privado.
 
+## 1.0.5 — 09-dic-2026
+
+- **Nueva sección 6 del menú — Verificaciones de seguridad (post-CSA-2026-01)**:
+  - Ver estado: anti-rebind en `AdGuardHome.yaml`, regla firewall puerto 853 y GoodCloud en ejecución.
+  - Activar `rebind_protection: true` en AdGuard Home (con reinicio del servicio).
+  - Crear regla firewall lan→wan puerto 853 TCP/UDP vía `uci` (DoT saliente).
+
 ## 1.0.4 — 09-dic-2026
 
 - **Fix**: el resumen de estado al arranque ya no lo borra el `clear` del menú (solo se limpia desde la segunda pasada).
