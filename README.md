@@ -2,8 +2,8 @@
 
 Script único con menú interactivo (`menu-terceros.sh`) que centraliza la instalación, actualización, ejecución y desinstalación de todas las herramientas de terceros que se usan en el router principal, además del checklist post-flash de firmware.
 
-- **Fecha:** 09-dic-2026
-- **Versión:** 1.0.0
+- **Fecha:** 20-dic-2026
+- **Versión:** 1.1.0
 
 ## Requisitos
 
@@ -43,6 +43,14 @@ ssh root@<ROUTER_LAN_IP> "chmod +x /usr/sbin/menu-terceros.sh"
 menu-terceros.sh
 ```
 
+### Autoactualización
+
+Ejecuta `menu-terceros.sh` y selecciona **7) Actualizar menu-terceros.sh**. La opción descarga `main` desde el repo oficial, comprueba que el archivo no esté vacío, que tenga sintaxis shell válida y que declare una `VERSION`, y lo instala en `/usr/sbin/menu-terceros.sh`. Después reinicia el menú con la nueva versión.
+
+Si solo existe una copia temporal en `/tmp`, la opción 7 crea la copia permanente. Si la versión descargada ya está instalada o la descarga no supera las comprobaciones, no sustituye el archivo existente.
+
+La actualización confía en el repo oficial: la comprobación de sintaxis no equivale a una firma criptográfica.
+
 ## Herramientas que gestiona
 
 | # | Herramienta | Origen | Notas |
@@ -53,6 +61,7 @@ menu-terceros.sh
 | 4 | GL-iNet_utils (toolkit) | `GLiNet-Community-Scripts/GL-iNet_utils` | Terminal web (ttyd) solo cuando haga falta |
 | 5 | Checklist post-flash | propio | Ejecuta 1→4 en secuencia + verificación manual |
 | 6 | Verificaciones de seguridad | propio | Anti-rebind en AdGuard, regla firewall puerto 853, check GoodCloud OFF |
+| 7 | Autoactualización del menú | `generalidea2k/menu-terceros` | Instala o actualiza `/usr/sbin/menu-terceros.sh` |
 
 Detalle por herramienta y comandos en [docs/terceros-instalados.md](docs/terceros-instalados.md).
 
@@ -65,7 +74,7 @@ Detalle por herramienta y comandos en [docs/terceros-instalados.md](docs/tercero
 ## Flujo de trabajo con GitHub (repo público)
 
 1. El repo `menu-terceros` es **público** y es la fuente de verdad: `menu-terceros.sh` + `README.md` + `docs/`.
-2. Tras cada commit/push, actualizar en el router (sin credenciales, URL raw pública):
+2. Tras cada commit/push, selecciona la opción 7 del menú en el router. Como alternativa manual (sin credenciales, URL raw pública):
    ```sh
    wget -qO /tmp/menu-terceros.sh \
      https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh \
