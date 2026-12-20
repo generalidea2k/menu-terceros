@@ -1,5 +1,11 @@
 # Changelog — menu-terceros.sh
 
+## 1.1.0 — 20-dic-2026
+
+- **Nueva opción 7 del menú principal**: instala o actualiza `/usr/sbin/menu-terceros.sh` desde el repo oficial y reinicia el menú con la nueva versión.
+- La descarga se realiza en un archivo temporal del mismo directorio; se comprueba que no esté vacía, que tenga sintaxis shell válida y que declare una `VERSION` antes de sustituir la copia instalada.
+- Si la versión descargada ya está instalada, no se modifica el archivo.
+
 ## 1.0.0 — 09-dic-2026
 
 - Versión inicial del proyecto.

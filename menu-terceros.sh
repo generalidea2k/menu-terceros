@@ -3,8 +3,8 @@
 # menu-terceros.sh — Menú de gestión de herramientas de terceros (router GL.iNet)
 #
 # Proyecto : menu-terceros
-# Fecha    : 09-dic-2026
-# Versión  : 1.0.8 (09-dic-2026) — apply_rebind inserta la clave bajo 'dns:' si falta
+# Fecha    : 20-dic-2026
+# Versión  : 1.1.0 (20-dic-2026) — opción de autoactualización en /usr/sbin
 # Repo     : PÚBLICO. Descarga directa sin token:
 #            wget -qO /tmp/menu-terceros.sh https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh
 #
@@ -26,8 +26,8 @@
 #     imitadores).
 #===============================================================================
 
-VERSION="1.0.8"
-FECHA="09-dic-2026"
+VERSION="1.1.0"
+FECHA="20-dic-2026"
 
 # Dominios permitidos para descargas (lista blanca post-CSA-2026-01).
 ALLOWED_DOMAINS="app.gl-i.net raw.githubusercontent.com github.com"
@@ -37,6 +37,8 @@ URL_ADGUARD_UPDATER="https://app.gl-i.net/adguard"
 URL_CSA_TRIAGE="https://app.gl-i.net/csa-2026-01-fix"
 URL_TOPOLOGIFI_GET="https://raw.githubusercontent.com/d1-m4ss/topologifi/main/get.sh"
 URL_GLINET_UTILS="https://raw.githubusercontent.com/GLiNet-Community-Scripts/GL-iNet_utils/main/glinet_utils.sh"
+URL_MENU_TERCEROS="https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh"
+RUTA_MENU_TERCEROS="/usr/sbin/menu-terceros.sh"
 
 #===============================================================================
 # Utilidades
@@ -81,6 +83,46 @@ descargar() {
         err "Ni curl ni wget disponibles en el sistema."
         return 1
     fi
+}
+
+menu_terceros_actualizar() {
+    info "Comprobando la versión disponible de menu-terceros.sh..."
+    tmp=$(mktemp "${RUTA_MENU_TERCEROS}.new.XXXXXX") || {
+        err "No se pudo crear un archivo temporal en $(dirname "$RUTA_MENU_TERCEROS")."
+        return 1
+    }
+    if ! descargar "$URL_MENU_TERCEROS" "$tmp"; then
+        rm -f "$tmp"
+        return 1
+    fi
+    if [ ! -s "$tmp" ] || ! sh -n "$tmp"; then
+        err "La descarga está vacía o no tiene sintaxis shell válida; no se ha modificado nada."
+        rm -f "$tmp"
+        return 1
+    fi
+    nueva_version=$(sed -n 's/^VERSION="\([^"]*\)"$/\1/p' "$tmp" | head -n 1)
+    if [ -z "$nueva_version" ]; then
+        err "La descarga no contiene una VERSION válida; no se ha modificado nada."
+        rm -f "$tmp"
+        return 1
+    fi
+    version_instalada=""
+    if [ -f "$RUTA_MENU_TERCEROS" ]; then
+        version_instalada=$(sed -n 's/^VERSION="\([^"]*\)"$/\1/p' "$RUTA_MENU_TERCEROS" | head -n 1)
+    fi
+    if [ "$nueva_version" = "$version_instalada" ]; then
+        ok "La versión $nueva_version ya está instalada en $RUTA_MENU_TERCEROS."
+        rm -f "$tmp"
+        return 0
+    fi
+    info "Instalando menu-terceros.sh v$nueva_version en $RUTA_MENU_TERCEROS..."
+    if ! chmod 755 "$tmp" || ! mv -f "$tmp" "$RUTA_MENU_TERCEROS"; then
+        err "No se pudo instalar la nueva versión; se conserva la anterior."
+        rm -f "$tmp"
+        return 1
+    fi
+    ok "Actualización a v$nueva_version completada. Reiniciando el menú..."
+    exec sh "$RUTA_MENU_TERCEROS"
 }
 
 #===============================================================================
@@ -432,6 +474,7 @@ menu_principal() {
         echo "  4) GL-iNet_utils (toolkit)"
         echo "  5) Checklist post-flash (1->4 + verificación)"
         echo "  6) Verificaciones de seguridad (post-CSA-2026-01)"
+        echo "  7) Actualizar menu-terceros.sh (instala en /usr/sbin)"
         echo "  0) Salir"
         echo "==============================================="
         printf 'Opción: '
@@ -444,6 +487,7 @@ menu_principal() {
             4) menu_glinet_utils ;;
             5) checklist_postflash ;;
             6) menu_seguridad ;;
+            7) menu_terceros_actualizar; pausa ;;
             0) info "Saliendo."; exit 0 ;;
             *) warn "Opción no válida."; pausa ;;
         esac
