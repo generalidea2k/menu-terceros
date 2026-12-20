@@ -4,7 +4,7 @@
 #
 # Proyecto : menu-terceros
 # Fecha    : 20-dic-2026
-# Versión  : 1.1.0 (20-dic-2026) — opción de autoactualización en /usr/sbin
+# Versión  : 1.2.0 (20-dic-2026) — soporte para luci-theme-bootstrap
 # Repo     : PÚBLICO. Descarga directa sin token:
 #            wget -qO /tmp/menu-terceros.sh https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh
 #
@@ -26,7 +26,7 @@
 #     imitadores).
 #===============================================================================
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 FECHA="20-dic-2026"
 
 # Dominios permitidos para descargas (lista blanca post-CSA-2026-01).
@@ -401,6 +401,63 @@ menu_glinet_utils() {
     done
 }
 
+luci_theme_bootstrap_estado() {
+    echo "luci-theme-bootstrap: $(estado_paquete luci-theme-bootstrap)"
+}
+
+luci_theme_bootstrap_instalar() {
+    if [ -z "$PKG" ]; then err "Sin gestor de paquetes."; return 1; fi
+    info "LuCI Theme Bootstrap — instalación con $PKG..."
+    if [ "$PKG" = "apk" ]; then
+        apk update && apk add luci-theme-bootstrap
+    else
+        opkg update && opkg install luci-theme-bootstrap
+    fi
+}
+
+luci_theme_bootstrap_actualizar() {
+    if [ -z "$PKG" ]; then err "Sin gestor de paquetes."; return 1; fi
+    info "LuCI Theme Bootstrap — actualización con $PKG..."
+    if [ "$PKG" = "apk" ]; then
+        apk update && apk upgrade luci-theme-bootstrap
+    else
+        opkg update && opkg upgrade luci-theme-bootstrap
+    fi
+}
+
+luci_theme_bootstrap_desinstalar() {
+    if [ -z "$PKG" ]; then err "Sin gestor de paquetes."; return 1; fi
+    info "LuCI Theme Bootstrap — desinstalación con $PKG..."
+    if [ "$PKG" = "apk" ]; then
+        apk del luci-theme-bootstrap
+    else
+        opkg remove luci-theme-bootstrap
+    fi
+}
+
+menu_luci_theme_bootstrap() {
+    while true; do
+        clear 2>/dev/null || true
+        echo "==============================================="
+        echo " 8) LuCI Theme Bootstrap — $(luci_theme_bootstrap_estado)"
+        echo "==============================================="
+        echo "  1) Instalar"
+        echo "  2) Actualizar"
+        echo "  3) Desinstalar"
+        echo "  0) Volver al menú principal"
+        echo "==============================================="
+        printf 'Opción: '
+        read -r op
+        case "$op" in
+            1) luci_theme_bootstrap_instalar; pausa ;;
+            2) luci_theme_bootstrap_actualizar; pausa ;;
+            3) luci_theme_bootstrap_desinstalar; pausa ;;
+            0) return ;;
+            *) warn "Opción no válida."; pausa ;;
+        esac
+    done
+}
+
 #===============================================================================
 # 5. Checklist post-flash de firmware
 #===============================================================================
@@ -475,6 +532,7 @@ menu_principal() {
         echo "  5) Checklist post-flash (1->4 + verificación)"
         echo "  6) Verificaciones de seguridad (post-CSA-2026-01)"
         echo "  7) Actualizar menu-terceros.sh (instala en /usr/sbin)"
+        echo "  8) LuCI Theme Bootstrap"
         echo "  0) Salir"
         echo "==============================================="
         printf 'Opción: '
@@ -488,6 +546,7 @@ menu_principal() {
             5) checklist_postflash ;;
             6) menu_seguridad ;;
             7) menu_terceros_actualizar; pausa ;;
+            8) menu_luci_theme_bootstrap ;;
             0) info "Saliendo."; exit 0 ;;
             *) warn "Opción no válida."; pausa ;;
         esac
@@ -633,6 +692,7 @@ resumen_estado() {
     echo "  2) Topologifi        : $(topologifi_estado)"
     echo "  3) Triaje CSA-2026-01 : $(csa_estado)"
     echo "  4) GL-iNet_utils     : $(glinet_utils_estado)"
+    echo "  8) LuCI Theme Bootstrap: $(luci_theme_bootstrap_estado)"
     echo "============================================"
     echo
 }

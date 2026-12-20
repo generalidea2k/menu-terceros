@@ -1,5 +1,11 @@
 # Changelog — menu-terceros.sh
 
+## 1.2.0 — 20-dic-2026
+
+- **Nueva sección 8 — LuCI Theme Bootstrap**: comprueba si `luci-theme-bootstrap` está instalado y permite instalarlo, actualizarlo y desinstalarlo.
+- Compatible con `apk` (`add`, `upgrade`, `del`) y `opkg` (`install`, `upgrade`, `remove`).
+- El resumen de arranque incluye el estado del paquete; las operaciones no cambian el tema activo de LuCI.
+
 ## 1.1.0 — 20-dic-2026
 
 - **Nueva opción 7 del menú principal**: instala o actualiza `/usr/sbin/menu-terceros.sh` desde el repo oficial y reinicia el menú con la nueva versión.
