@@ -3,8 +3,8 @@
 # menu-terceros.sh — Menú de gestión de herramientas de terceros (router GL.iNet)
 #
 # Proyecto : menu-terceros
-# Fecha    : 20-dic-2026
-# Versión  : 1.2.0 (20-dic-2026) — soporte para luci-theme-bootstrap
+# Fecha    : 25-dic-2026
+# Versión  : 1.3.0 (25-dic-2026) — soporte para luci-theme-bootstrap y FYGC Helper
 # Repo     : PÚBLICO. Descarga directa sin token:
 #            wget -qO /tmp/menu-terceros.sh https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh
 #
@@ -26,8 +26,8 @@
 #     imitadores).
 #===============================================================================
 
-VERSION="1.2.0"
-FECHA="20-dic-2026"
+VERSION="1.3.0"
+FECHA="25-dic-2026"
 
 # Dominios permitidos para descargas (lista blanca post-CSA-2026-01).
 ALLOWED_DOMAINS="app.gl-i.net raw.githubusercontent.com github.com"
@@ -39,6 +39,10 @@ URL_TOPOLOGIFI_GET="https://raw.githubusercontent.com/d1-m4ss/topologifi/main/ge
 URL_GLINET_UTILS="https://raw.githubusercontent.com/GLiNet-Community-Scripts/GL-iNet_utils/main/glinet_utils.sh"
 URL_MENU_TERCEROS="https://raw.githubusercontent.com/generalidea2k/menu-terceros/main/menu-terceros.sh"
 RUTA_MENU_TERCEROS="/usr/sbin/menu-terceros.sh"
+URL_FYGC_INSTALLER="https://github.com/RemoteToHome-io/gl-fygc-helper/releases/download/v1.0.4/install-gl-fygc-helper.sh"
+FYGC_INSTALLER_VERSION="1.0.4"
+FYGC_INSTALLER_SHA256="96bdae3bf0331efa340444b58f2eee7b1401468f4f87cbd9d7364d0d43119b75"
+FYGC_HELPER="/usr/bin/gl-fygc-helper"
 
 #===============================================================================
 # Utilidades
@@ -458,6 +462,161 @@ menu_luci_theme_bootstrap() {
     done
 }
 
+fygc_version() {
+    sed -n 's/^VERSION="\([^"]*\)"$/\1/p' "$FYGC_HELPER" 2>/dev/null | head -n 1
+}
+
+fygc_estado() {
+    if [ ! -x "$FYGC_HELPER" ]; then
+        echo "FYGC Helper: no instalado"
+        return 0
+    fi
+    fygc_installed_version=$(fygc_version)
+    if [ -n "$fygc_installed_version" ]; then
+        echo "FYGC Helper: instalado (v$fygc_installed_version)"
+    else
+        echo "FYGC Helper: instalado (versión desconocida)"
+    fi
+}
+
+fygc_compatible() {
+    [ -s /etc/glversion ] && [ -s /www/gl_home.html ] && [ -s /usr/share/gl-ngx/oui-access.lua ] &&
+        { [ -d /lib/apk/packages ] || [ -d /usr/lib/opkg/info ]; }
+}
+
+fygc_require() {
+    if [ ! -x "$FYGC_HELPER" ]; then
+        err "FYGC Helper no está instalado."
+        return 1
+    fi
+    return 0
+}
+
+fygc_instalar() {
+    if [ -x "$FYGC_HELPER" ]; then
+        warn "FYGC Helper ya está instalado; usa el panel oficial para actualizarlo."
+        return 1
+    fi
+    if ! fygc_compatible; then
+        err "FYGC requiere un router GL.iNet con panel oficial y apk u opkg."
+        return 1
+    fi
+    if ! command -v sha256sum >/dev/null 2>&1; then
+        err "Falta sha256sum; no se puede verificar el instalador."
+        return 1
+    fi
+    tmp=$(mktemp /tmp/fygc-installer.XXXXXX) || {
+        err "No se pudo crear el archivo temporal del instalador."
+        return 1
+    }
+    if ! descargar "$URL_FYGC_INSTALLER" "$tmp"; then
+        rm -f "$tmp"
+        return 1
+    fi
+    if ! printf '%s  %s\n' "$FYGC_INSTALLER_SHA256" "$tmp" | sha256sum -c -; then
+        err "El SHA-256 no coincide; instalación cancelada."
+        rm -f "$tmp"
+        return 1
+    fi
+    info "Ejecutando el instalador oficial FYGC v$FYGC_INSTALLER_VERSION; GoodCloud permanece instalado."
+    if sh "$tmp"; then
+        rm -f "$tmp"
+        ok "FYGC Helper instalado. Comprueba el estado antes de usar el panel oficial."
+        return 0
+    else
+        rc=$?
+        rm -f "$tmp"
+        err "El instalador FYGC ha fallado (código $rc)."
+        return "$rc"
+    fi
+}
+
+fygc_status() {
+    fygc_require || return 1
+    "$FYGC_HELPER" status
+}
+
+fygc_verify() {
+    fygc_require || return 1
+    "$FYGC_HELPER" verify
+}
+
+fygc_check_update() {
+    fygc_require || return 1
+    "$FYGC_HELPER" check-update
+}
+
+fygc_preview_remove() {
+    fygc_require || return 1
+    "$FYGC_HELPER" remove --yes --dry-run
+}
+
+fygc_preview_restore() {
+    fygc_require || return 1
+    "$FYGC_HELPER" restore --dry-run
+}
+
+fygc_preferences() {
+    fygc_mode=$1
+    fygc_require || return 1
+    case "$fygc_mode" in
+        manual|notify|automatic) ;;
+        *) err "Modo de seguimiento no válido: $fygc_mode"; return 1 ;;
+    esac
+    if [ "$fygc_mode" = automatic ]; then
+        warn "La instalación automática diaria ejecuta código como root y no tiene rollback."
+        printf '¿Activar la comprobación e instalación automática diaria? (s/N): '
+        read -r fygc_resp
+        case "$fygc_resp" in
+            s|S|si|SI|sí|Sí|y|Y) ;;
+            *) info "Cambio de seguimiento cancelado."; return 0 ;;
+        esac
+    fi
+    if "$FYGC_HELPER" preferences "$fygc_mode"; then
+        ok "Seguimiento FYGC configurado en modo '$fygc_mode'."
+        return 0
+    else
+        rc=$?
+        err "No se pudo cambiar el seguimiento FYGC (código $rc)."
+        return "$rc"
+    fi
+}
+
+menu_fygc() {
+    while true; do
+        clear 2>/dev/null || true
+        echo "==============================================="
+        echo " 9) FYGC Helper — $(fygc_estado)"
+        echo "==============================================="
+        echo "  1) Instalar (instalador oficial verificado)"
+        echo "  2) Ver estado"
+        echo "  3) Verificar instalación"
+        echo "  4) Comprobar actualización"
+        echo "  5) Vista previa: eliminar GoodCloud (dry-run)"
+        echo "  6) Vista previa: restaurar GoodCloud (dry-run)"
+        echo "  7) Seguimiento: manual"
+        echo "  8) Seguimiento: diario con aviso"
+        echo "  9) Seguimiento: diario automático"
+        echo "  0) Volver al menú principal"
+        echo "==============================================="
+        printf 'Opción: '
+        read -r op
+        case "$op" in
+            1) fygc_instalar; pausa ;;
+            2) fygc_status; pausa ;;
+            3) fygc_verify; pausa ;;
+            4) fygc_check_update; pausa ;;
+            5) fygc_preview_remove; pausa ;;
+            6) fygc_preview_restore; pausa ;;
+            7) fygc_preferences manual; pausa ;;
+            8) fygc_preferences notify; pausa ;;
+            9) fygc_preferences automatic; pausa ;;
+            0) return ;;
+            *) warn "Opción no válida."; pausa ;;
+        esac
+    done
+}
+
 #===============================================================================
 # 5. Checklist post-flash de firmware
 #===============================================================================
@@ -533,6 +692,7 @@ menu_principal() {
         echo "  6) Verificaciones de seguridad (post-CSA-2026-01)"
         echo "  7) Actualizar menu-terceros.sh (instala en /usr/sbin)"
         echo "  8) LuCI Theme Bootstrap"
+        echo "  9) FYGC Helper (GoodCloud)"
         echo "  0) Salir"
         echo "==============================================="
         printf 'Opción: '
@@ -547,6 +707,7 @@ menu_principal() {
             6) menu_seguridad ;;
             7) menu_terceros_actualizar; pausa ;;
             8) menu_luci_theme_bootstrap ;;
+            9) menu_fygc ;;
             0) info "Saliendo."; exit 0 ;;
             *) warn "Opción no válida."; pausa ;;
         esac
@@ -693,6 +854,7 @@ resumen_estado() {
     echo "  3) Triaje CSA-2026-01 : $(csa_estado)"
     echo "  4) GL-iNet_utils     : $(glinet_utils_estado)"
     echo "  8) LuCI Theme Bootstrap: $(luci_theme_bootstrap_estado)"
+    echo "  9) FYGC Helper       : $(fygc_estado)"
     echo "============================================"
     echo
 }
