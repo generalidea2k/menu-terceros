@@ -3,7 +3,7 @@
 Script único con menú interactivo (`menu-terceros.sh`) que centraliza la instalación, actualización, ejecución y desinstalación de todas las herramientas de terceros que se usan en el router principal, además del checklist post-flash de firmware.
 
 - **Fecha:** 20-dic-2026
-- **Versión:** 1.1.0
+- **Versión:** 1.2.0
 
 ## Requisitos
 
@@ -62,6 +62,7 @@ La actualización confía en el repo oficial: la comprobación de sintaxis no eq
 | 5 | Checklist post-flash | propio | Ejecuta 1→4 en secuencia + verificación manual |
 | 6 | Verificaciones de seguridad | propio | Anti-rebind en AdGuard, regla firewall puerto 853, check GoodCloud OFF |
 | 7 | Autoactualización del menú | `generalidea2k/menu-terceros` | Instala o actualiza `/usr/sbin/menu-terceros.sh` |
+| 8 | LuCI Theme Bootstrap | `luci-theme-bootstrap` | Estado, instalación, actualización y desinstalación con `apk` u `opkg` |
 
 Detalle por herramienta y comandos en [docs/terceros-instalados.md](docs/terceros-instalados.md).
 

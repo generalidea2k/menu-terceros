@@ -59,6 +59,15 @@ Ejecutado por el menú (opción 5), en secuencia 1→4, más verificación manua
 - [ ] glinet_utils ejecuta sin errores
 - [ ] GoodCloud OFF, sin puertos abiertos WAN
 
+## 8. LuCI Theme Bootstrap
+
+- **Paquete:** `luci-theme-bootstrap`.
+- **Estado:** sección 8 del menú; muestra `instalado` o `no instalado` mediante `apk` u `opkg`.
+- **Instalar:** `apk update && apk add luci-theme-bootstrap` o `opkg update && opkg install luci-theme-bootstrap`.
+- **Actualizar:** `apk update && apk upgrade luci-theme-bootstrap` o `opkg update && opkg upgrade luci-theme-bootstrap`.
+- **Desinstalar:** `apk del luci-theme-bootstrap` o `opkg remove luci-theme-bootstrap`.
+- Estas operaciones gestionan el paquete, pero no cambian el tema activo configurado en LuCI.
+
 ## Seguridad transversal (post-CSA-2026-01)
 
 - Dominios de descarga permitidos (lista blanca del script): `app.gl-i.net`, `raw.githubusercontent.com`, `github.com`.
