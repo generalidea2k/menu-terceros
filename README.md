@@ -2,8 +2,8 @@
 
 Script único con menú interactivo (`menu-terceros.sh`) que centraliza la instalación, actualización, ejecución y desinstalación de todas las herramientas de terceros que se usan en el router principal, además del checklist post-flash de firmware.
 
-- **Fecha:** 20-dic-2026
-- **Versión:** 1.2.0
+- **Fecha:** 25-dic-2026
+- **Versión:** 1.3.0
 
 ## Requisitos
 
@@ -51,6 +51,16 @@ Si solo existe una copia temporal en `/tmp`, la opción 7 crea la copia permanen
 
 La actualización confía en el repo oficial: la comprobación de sintaxis no equivale a una firma criptográfica.
 
+### FYGC Helper (GoodCloud)
+
+La opción 9 integra [FYGC Helper](https://github.com/RemoteToHome-io/gl-fygc-helper) v1.0.4 en routers GL.iNet compatibles con panel oficial y `apk` u `opkg`. Haz una copia de seguridad antes de instalarlo.
+
+- La instalación descarga el instalador oficial fijado a v1.0.4, comprueba su SHA-256 y después ejecuta sus propias verificaciones de firma y paquete. La instalación **no elimina GoodCloud**.
+- Incluye `status`, `verify`, `check-update` y vistas previas de eliminación/restauración de GoodCloud con `--dry-run`.
+- El seguimiento puede ser `manual` (por defecto), `notify` (comprobación diaria con aviso) o `automatic` (comprobación e instalación diaria). El modo automático pide confirmación porque ejecuta código como root y no tiene rollback automático.
+- No se exponen la eliminación/restauración real de GoodCloud ni la desinstalación de FYGC; utiliza el panel oficial y su [documentación](https://github.com/RemoteToHome-io/gl-fygc-helper#updating-fygc).
+- Antes de actualizar el firmware, actualiza FYGC desde su panel y comprueba estado y caché de recuperación siguiendo la guía oficial.
+
 ## Herramientas que gestiona
 
 | # | Herramienta | Origen | Notas |
@@ -63,6 +73,7 @@ La actualización confía en el repo oficial: la comprobación de sintaxis no eq
 | 6 | Verificaciones de seguridad | propio | Anti-rebind en AdGuard, regla firewall puerto 853, check GoodCloud OFF |
 | 7 | Autoactualización del menú | `generalidea2k/menu-terceros` | Instala o actualiza `/usr/sbin/menu-terceros.sh` |
 | 8 | LuCI Theme Bootstrap | `luci-theme-bootstrap` | Estado, instalación, actualización y desinstalación con `apk` u `opkg` |
+| 9 | FYGC Helper | `RemoteToHome-io/gl-fygc-helper` v1.0.4 | Instalación verificada, estado y seguimiento; acciones reales de GoodCloud desde su panel oficial |
 
 Detalle por herramienta y comandos en [docs/terceros-instalados.md](docs/terceros-instalados.md).
 

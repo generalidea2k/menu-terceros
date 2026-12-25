@@ -1,5 +1,12 @@
 # Changelog — menu-terceros.sh
 
+## 1.3.0 — 25-dic-2026
+
+- **Nueva opción 9 — FYGC Helper v1.0.4**: instalación mediante el instalador oficial con SHA-256 verificado, estado, `verify`, `check-update` y vistas previas `dry-run` de GoodCloud.
+- **Seguimiento FYGC**: modos `manual`, `notify` y `automatic`; el modo automático solicita confirmación por instalar actualizaciones diarias como root sin rollback.
+- Las acciones reales de eliminación/restauración de GoodCloud y la desinstalación de FYGC se dejan exclusivamente en el panel oficial.
+- README y documentación actualizados con requisitos, seguridad y procedimiento de mantenimiento del instalador fijado.
+
 ## 1.2.0 — 20-dic-2026
 
 - **Nueva sección 8 — LuCI Theme Bootstrap**: comprueba si `luci-theme-bootstrap` está instalado y permite instalarlo, actualizarlo y desinstalarlo.

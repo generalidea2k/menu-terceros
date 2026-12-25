@@ -68,6 +68,19 @@ Ejecutado por el menú (opción 5), en secuencia 1→4, más verificación manua
 - **Desinstalar:** `apk del luci-theme-bootstrap` o `opkg remove luci-theme-bootstrap`.
 - Estas operaciones gestionan el paquete, pero no cambian el tema activo configurado en LuCI.
 
+## 9. FYGC Helper (GoodCloud)
+
+- **Origen:** [RemoteToHome-io/gl-fygc-helper](https://github.com/RemoteToHome-io/gl-fygc-helper) v1.0.4.
+- **Requisitos:** router GL.iNet con panel oficial, `apk` u `opkg`, acceso root y copia de seguridad reciente.
+- **Instalación:** opción 9 del menú. Descarga el instalador oficial fijado a v1.0.4, verifica su SHA-256 y ejecuta las comprobaciones de firma del propio instalador. GoodCloud permanece instalado.
+- **Estado y verificación:** `gl-fygc-helper status` y `gl-fygc-helper verify`.
+- **Actualizaciones:** `gl-fygc-helper check-update` solo comprueba; para instalar una actualización se usa el panel oficial.
+- **Vistas previas sin cambios:** `gl-fygc-helper remove --yes --dry-run` y `gl-fygc-helper restore --dry-run`.
+- **Seguimiento:** `gl-fygc-helper preferences manual`, `notify` o `automatic`. `manual` es el valor por defecto; `notify` comprueba a diario y avisa; `automatic` comprueba e instala a diario como root, sin rollback automático, y requiere confirmación expresa en el menú.
+- **Acciones reales:** eliminar/restaurar GoodCloud y desinstalar FYGC no están expuestas en este menú; se realizan desde el panel oficial siguiendo su documentación.
+- **Antes de actualizar firmware:** actualizar FYGC y comprobar estado, registro y caché de recuperación según la [guía oficial](https://github.com/RemoteToHome-io/gl-fygc-helper#updating-fygc).
+- **Mantenimiento:** al cambiar la versión fijada del instalador hay que actualizar conjuntamente `URL_FYGC_INSTALLER`, `FYGC_INSTALLER_VERSION` y `FYGC_INSTALLER_SHA256` con los valores publicados por el origen.
+
 ## Seguridad transversal (post-CSA-2026-01)
 
 - Dominios de descarga permitidos (lista blanca del script): `app.gl-i.net`, `raw.githubusercontent.com`, `github.com`.
